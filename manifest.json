@@ -1,0 +1,29 @@
+{
+  "name": "J.A.R.V.I.S.",
+  "short_name": "J.A.R.V.I.S.",
+  "description": "Assistant vocal personnel — J.A.R.V.I.S.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#01040a",
+  "theme_color": "#01040a",
+  "orientation": "portrait-primary",
+  "scope": "/",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["productivity", "utilities"],
+  "lang": "fr",
+  "dir": "ltr",
+  "prefer_related_applications": false
+}

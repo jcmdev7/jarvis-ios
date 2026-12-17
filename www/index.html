@@ -1,0 +1,1380 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>J.A.R.V.I.S.</title>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#01040a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="J.A.R.V.I.S.">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<style>
+body{font-family:system-ui,-apple-system,sans-serif;background:#0f172a;color:#f8fafc;display:flex;flex-direction:column;align-items:center;padding:18px 14px;gap:10px;margin:0}
+select,button{font-size:15px;padding:9px 14px;border-radius:8px;border:0;cursor:pointer}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center}
+button{background:#2563eb;color:#fff} button.sec{background:#0f766e} button.stop{background:#dc2626}
+button.ok{background:#16a34a;font-size:13px;padding:6px 10px}
+button.adm{background:#d97706;font-size:13px;padding:6px 10px}
+button.rej{background:#b91c1c;font-size:13px;padding:6px 10px}
+#st,#enr{color:#94a3b8;font-size:14px;text-align:center} .chk{font-size:14px;color:#fbbf24;cursor:pointer}
+#caption{width:100%;max-width:420px;background:#111c33;border:1px solid #1e3a5f;border-radius:10px;padding:8px 12px;font-size:13px;color:#e2e8f0;text-align:center;display:none;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+#viewBox{width:100%;max-width:560px;background:#13203a;border:1px solid #38bdf8;border-radius:12px;padding:14px;display:none;flex-direction:column;gap:8px;box-sizing:border-box}
+#viewBox .vhdr{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#viewBox .vtitle{font-weight:700;font-size:16px;color:#38bdf8}
+#viewBox .vsub{font-size:13px;color:#94a3b8}
+#viewBox .vlines{display:flex;flex-direction:column;gap:4px;font-size:14px;color:#f1f5f9}
+#viewBox img{width:100%;border-radius:8px;display:none;max-height:320px;object-fit:contain;background:#020617}
+#tlog{width:100%;max-width:560px;background:#020617;border-radius:8px;padding:10px;font-family:monospace;font-size:12px;color:#cbd5e1;max-height:140px;overflow:auto;display:none;box-sizing:border-box}
+#pend{width:100%;max-width:560px;display:flex;flex-direction:column;gap:10px}
+.card{background:#1e293b;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.meta{font-size:12px;color:#94a3b8;text-align:center}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;background:#1e293b;color:#94a3b8}
+.pill.on{background:#064e3b;color:#4ade80} .pill.sleep{background:#451a03;color:#fbbf24}
+pre{background:#020617;padding:8px;border-radius:6px;overflow:auto;max-height:180px;font-size:12px;margin:6px 0 0}
+</style></head><body>
+<h2>Jarvis Live <span id="wakeBadge" class="pill">Hors ligne</span></h2>
+<canvas id="face" width="360" height="360" style="border-radius:16px;border:1px solid #083344;box-shadow:0 0 38px rgba(0,229,255,.22);max-width:92vw"></canvas>
+<div id="caption"></div>
+<div id="viewBox">
+  <div class="vhdr"><div><div id="vTitle" class="vtitle"></div><div id="vSub" class="vsub"></div></div><button id="vClose" class="rej" style="padding:4px 9px">✕</button></div>
+  <div id="vLines" class="vlines"></div>
+  <img id="vImg" alt="Jarvis">
+  <div id="vActions" class="row" style="display:none"></div>
+</div>
+<div class="row">
+<select id="u"><option value="admin">JC</option><option value="epouse">Maïté</option><option value="enfant_1">Célian</option><option value="enfant_2">Éléa</option><option value="auto">Détection auto (voix)</option></select>
+<button id="ebtn" class="sec">Enrôler (+1 prise 6s)</button><button id="rbtn" class="sec">Réinitialiser</button>
+</div>
+<label class="chk"><input type="checkbox" id="tst"> Mode Test (lecture seule — aucune écriture)</label>
+<label class="chk"><input type="checkbox" id="fresh"> Nouvelle conversation (ignorer l'historique)</label>
+<div class="row">
+  <input id="admPin" type="password" placeholder="PIN Admin (pour valider)" style="font-size:14px;padding:8px 10px;border-radius:8px;border:0;width:180px;background:#1e293b;color:#fff">
+  <button id="btn">Démarrer la conversation</button>
+  <button id="wakeBtn" class="sec" style="display:none">Réveiller</button>
+  <button id="stopSpkBtn" class="adm" style="display:none">Couper voix</button>
+  <button id="pushBtn" class="sec" title="Recevoir les notifications même écran verrouillé">Activer notifs</button>
+  <button id="pushTestBtn" class="ok" style="display:none">Tester notif</button>
+</div>
+<div id="authBar" class="row" style="background:#1e293b;padding:8px 12px;border-radius:10px">
+<input id="tokIn" type="password" placeholder="Token API Jarvis" style="font-size:13px;padding:7px 10px;border-radius:8px;border:0;width:240px;background:#0f172a;color:#fff">
+<button id="tokSave" class="ok">Connecter</button>
+</div>
+<div id="st">Prêt</div><div id="tele" class="meta">Télémétrie VPS 50 Hz : en attente de session</div><div id="comp" class="meta">Écran compagnon ESP32 : vérification...</div><div id="enr">Voix enregistrées : ...</div>
+<div id="tlog"></div><div id="pend"></div>
+<script>
+const TOK_KEY = 'jarvis_api_token';
+const urlParams = new URLSearchParams(location.search);
+if (urlParams.get('token')) {
+  localStorage.setItem(TOK_KEY, urlParams.get('token').trim());
+  urlParams.delete('token');
+  const clean = location.pathname + (urlParams.toString() ? '?' + urlParams.toString() : '');
+  history.replaceState(null, '', clean);
+}
+let TOKEN_JS = (localStorage.getItem(TOK_KEY) || '').trim();
+let ws,inCtx,outCtx,stream,proc,nt=0,srcs=[],ready=false,manualStop=false,activeUser="admin",reconnTimer=null,lastImgUrl=null;
+const $=id=>document.getElementById(id);
+const st=$('st'),btn=$('btn'),ebtn=$('ebtn'),enr=$('enr'),pend=$('pend'),tlog=$('tlog'),tst=$('tst'),comp=$('comp'),authBar=$('authBar');
+const wakeBadge=$('wakeBadge'),wakeBtn=$('wakeBtn'),stopSpkBtn=$('stopSpkBtn'),captionEl=$('caption');
+const viewBox=$('viewBox'),vTitle=$('vTitle'),vSub=$('vSub'),vLines=$('vLines'),vImg=$('vImg'),vActions=$('vActions');
+
+// Nettoyage propre au déchargement de la page (évite le gel au rechargement)
+window.addEventListener('beforeunload', () => { if(ws){ manualStop=true; ws.close(); } });
+window.addEventListener('pagehide', () => { if(ws){ manualStop=true; ws.close(); } });
+
+// Rechargement automatique si le Service Worker prend le contrôle (mise à jour PWA)
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (navigator.serviceWorker.controller) {
+      window.location.reload();
+    }
+  });
+}
+function setWakeUI(awake){
+  wakeBadge.textContent=awake?'Éveillé':'En veille';
+  wakeBadge.className='pill '+(awake?'on':'sleep');
+  wakeBtn.style.display=(ws&&!awake)?'inline-block':'none';
+}
+function closeWebView(notify){
+  viewBox.style.display='none';vImg.style.display='none';vActions.style.display='none';vActions.innerHTML='';
+  if(lastImgUrl){URL.revokeObjectURL(lastImgUrl);lastImgUrl=null;}
+  if(notify&&ws&&ws.readyState===1)ws.send(JSON.stringify({type:'view_closed_by_user'}));
+}
+$('vClose').onclick=()=>closeWebView(true);
+wakeBtn.onclick=()=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify({type:'client_wake'}));};
+stopSpkBtn.onclick=()=>{stopAudio();if(ws&&ws.readyState===1)ws.send(JSON.stringify({type:'client_stop'}));};
+function authHeaders(extra){return Object.assign({'Authorization':'Bearer '+TOKEN_JS}, extra||{});}
+function renderAuthBar(){
+  if(TOKEN_JS){
+    authBar.innerHTML='<span class="meta" style="color:#4ade80">Authentifié (token mémorisé)</span><button id="tokClear" class="rej">Déconnexion</button>';
+    $('tokClear').onclick=()=>{localStorage.removeItem(TOK_KEY);TOKEN_JS='';stop();renderAuthBar();enr.textContent='Voix enregistrées : authentification requise';pend.innerHTML='';};
+  } else {
+    authBar.innerHTML='<input id="tokIn" type="password" placeholder="Token API Jarvis" style="font-size:13px;padding:7px 10px;border-radius:8px;border:0;width:240px;background:#0f172a;color:#fff"><button id="tokSave" class="ok">Connecter</button>';
+    $('tokSave').onclick=()=>{const v=$('tokIn').value.trim();if(!v)return;TOKEN_JS=v;localStorage.setItem(TOK_KEY,v);renderAuthBar();refreshEnr();refreshPending();};
+  }
+}
+function stopAudio(){srcs.forEach(s=>{try{s.stop()}catch{}});srcs=[];if(outCtx)nt=outCtx.currentTime;}
+function addLog(t){tlog.style.display='block';const d=document.createElement('div');d.textContent=t;tlog.prepend(d);}
+function ds(buf,rIn,rOut){
+  const ratio=rIn/rOut,len=Math.floor(buf.length/ratio),out=new Int16Array(len);
+  for(let i=0;i<len;i++){
+    const a=Math.floor(i*ratio),b=Math.min(buf.length,Math.floor((i+1)*ratio));
+    let sum=0,c=0;for(let j=a;j<b;j++){sum+=buf[j];c++;}
+    const v=Math.max(-1,Math.min(1,c?sum/c:0));
+    out[i]=v<0?v*32768:v*32767;
+  }
+  return out.buffer;
+}
+async function refreshHealth(){
+  try{
+    const h=await fetch('/health').then(x=>x.json());
+    const n=h.companions||0;
+    comp.textContent=n>0?`Écran compagnon ESP32 : ${n} connecté(s) · Session live : ${h.live_session?'active':'veille'}`:'Écran compagnon ESP32 : en attente de connexion';
+    comp.style.color=n>0?'#38bdf8':'#94a3b8';
+  }catch{}
+}
+async function refreshEnr(){
+  if(!TOKEN_JS){enr.textContent='Voix enregistrées : saisis ton Token API ci-dessus.';return;}
+  const res=await fetch('/voice/status',{headers:authHeaders()});
+  if(res.status===401){enr.textContent='Token API invalide.';return;}
+  const r=await res.json();
+  enr.textContent='Voix enregistrées : '+(r.enrolled.length?r.enrolled.map(x=>`${x.user_id} (${x.count||1}/${x.max||5})`).join(', '):'aucune');
+}
+async function actSkill(name,action,scope){
+  const pin=($('admPin')&&$('admPin').value||'').trim();if(!pin){st.textContent='Saisis ton PIN Admin dans le champ avant de valider.';return;}
+  if(!pin)return;
+  const res=await fetch(`/skills/${name}/${action}`,{method:'POST',headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({pin,scope:scope||'foyer'})});
+  const d=await res.json();
+  st.textContent=res.ok?`Skill "${name}" : ${action==='approve'?'approuvé ('+d.min_role+')':'rejeté'}`:`Refusé : ${d.detail||'erreur'}`;
+  refreshPending();
+}
+async function actPatch(id,action){
+  const pin=($('admPin')&&$('admPin').value||'').trim();if(!pin){st.textContent='Saisis ton PIN Admin dans le champ avant de valider.';return;}
+  if(!pin)return;
+  const res=await fetch(`/skills/patches/${id}/${action}`,{method:'POST',headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({pin})});
+  const d=await res.json();
+  st.textContent=res.ok
+    ? (action==='approve' ? `Patch #${id} applique (redemarrage en cours)...` : `Patch #${id} rejete`)
+    : `Refuse : ${d.detail||'erreur'}`;
+  setTimeout(refreshPending, action==='approve' ? 4500 : 200);
+}
+async function refreshPending(){
+  if(!TOKEN_JS)return;
+  const res=await fetch('/skills/pending',{headers:authHeaders()});
+  if(!res.ok)return;
+  const r=await res.json();
+  pend.innerHTML='';
+  const patches=r.patches||[];
+  if(patches.length){
+    const ph=document.createElement('div');ph.className='meta';ph.textContent=`Modifications de code en attente (${patches.length}) :`;pend.appendChild(ph);
+    for(const pt of patches){
+      const c=document.createElement('div');c.className='card';
+      const t=document.createElement('strong');t.textContent=`Patch #${pt.id} — ${pt.target_file}`;
+      const why=document.createElement('div');why.className='meta';why.textContent=`Pourquoi : ${pt.why}`;
+      const imp=document.createElement('div');imp.className='meta';imp.style.color='#4ade80';imp.textContent=`Amelioration : ${pt.improvement}`;
+      const rsk=document.createElement('div');rsk.className='meta';rsk.style.color='#fbbf24';rsk.textContent=`Risques : ${pt.risks}`;
+      const det=document.createElement('details'),sum=document.createElement('summary'),pre=document.createElement('pre');
+      sum.textContent='Voir le diff';pre.textContent=pt.diff_text;det.append(sum,pre);
+      const b=document.createElement('div');b.className='row';
+      const mk=(cls,txt,fn)=>{const x=document.createElement('button');x.className=cls;x.textContent=txt;x.onclick=fn;return x;};
+      b.append(mk('ok','Valider & appliquer (PIN)',()=>actPatch(pt.id,'approve')),mk('rej','Rejeter',()=>actPatch(pt.id,'reject')));
+      c.append(t,why,imp,rsk,det,b);pend.appendChild(c);
+    }
+  }
+  if(!r.pending||!r.pending.length)return;
+  const h=document.createElement('div');h.className='meta';h.textContent=`Skills en attente (${r.pending.length}) :`;pend.appendChild(h);
+  for(const s of r.pending){
+    const c=document.createElement('div');c.className='card';
+    const t=document.createElement('strong');t.textContent=`${s.name} (${s.risks.lines} lignes)`;
+    const d=document.createElement('div');d.className='meta';
+    d.textContent=`${s.description||'-'} | Réseau:${s.risks.network?'oui':'non'} · Fichiers:${s.risks.files?'oui':'non'} · Système:${s.risks.system?'oui':'non'}`;
+    const det=document.createElement('details'),sum=document.createElement('summary'),pre=document.createElement('pre');
+    sum.textContent='Voir le code';pre.textContent=s.code;det.append(sum,pre);
+    const b=document.createElement('div');b.className='row';
+    const mk=(cls,txt,fn)=>{const x=document.createElement('button');x.className=cls;x.textContent=txt;x.onclick=fn;return x;};
+    b.append(mk('ok','Approuver (Foyer)',()=>actSkill(s.name,'approve','foyer')),mk('adm','Approuver (Admin)',()=>actSkill(s.name,'approve','admin')),mk('rej','Rejeter',()=>actSkill(s.name,'reject')));
+    const tr=document.createElement("div");tr.className="meta";tr.style.color="#4ade80";if(s.test_report&&s.test_report.ok)tr.textContent=`Auto-test sandbox OK (${s.test_report.attempts} essai(s)) -> ${s.test_report.sample||s.test_report.sample_output||''}`;c.append(t,d,tr,det,b);pend.appendChild(c);
+  }
+}
+async function recPcm(sec){
+  const c=new AudioContext(),s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+  const src=c.createMediaStreamSource(s),p=c.createScriptProcessor(2048,1,1),ch=[];let tot=0;
+  p.onaudioprocess=ev=>{const ab=ds(ev.inputBuffer.getChannelData(0),c.sampleRate,16000);ch.push(new Uint8Array(ab));tot+=ab.byteLength;};
+  src.connect(p);p.connect(c.destination);await new Promise(r=>setTimeout(r,sec*1000));
+  p.disconnect();src.disconnect();s.getTracks().forEach(t=>t.stop());await c.close();
+  const m=new Uint8Array(tot);let o=0;for(const x of ch){m.set(x,o);o+=x.length;}return m.buffer;
+}
+async function stop(){
+  manualStop=true;if(reconnTimer){clearTimeout(reconnTimer);reconnTimer=null;}
+  ready=false;stopAudio();const w=ws;ws=null;if(w)w.close();
+  if(proc){try{proc.disconnect();}catch{}proc=null;}if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
+  if(inCtx){await inCtx.close();inCtx=null;}window._jFeat=null;if(outCtx){window._jAna=null;await outCtx.close();outCtx=null;}
+  btn.textContent='Démarrer la conversation';btn.className='';st.textContent='Déconnecté';
+  wakeBadge.textContent='Hors ligne';wakeBadge.className='pill';wakeBtn.style.display='none';stopSpkBtn.style.display='none';
+  closeWebView(false);
+}
+$('rbtn').onclick=async()=>{
+  const u=$('u').value;if(u==='auto'){st.textContent='Choisis un profil précis à réinitialiser.';return;}
+  if(!confirm(`Effacer toutes les prises vocales de ${u} ?`))return;
+  const r=await fetch(`/voice/reset/${u}`,{method:'POST',headers:{'Authorization':'Bearer '+TOKEN_JS}}).then(x=>x.json());
+  st.textContent=`Voix réinitialisée (${u} : ${r.deleted} prise(s) supprimée(s))`;refreshEnr();
+};
+ebtn.onclick=async()=>{
+  const u=$('u').value;if(u==='auto'){st.textContent='Choisis un profil précis avant d’enrôler.';return;}
+  st.textContent=`Parle 6 secondes (${u})...`;
+  const r=await fetch(`/voice/enroll/${u}`,{method:'POST',headers:{'Authorization':'Bearer '+TOKEN_JS},body:await recPcm(6)}).then(x=>x.json());
+  st.textContent=r.status==='enrolled'?`Voix enregistrée (${u} : ${r.count}/${r.max}) !`:`Erreur: ${r.detail}`;refreshEnr();
+};
+btn.onclick=async()=>{
+  if(ws)return stop();
+  if(!TOKEN_JS){st.textContent='Saisis d’abord ton Token API Jarvis ci-dessus.';return;}
+  let u=$('u').value;
+  if(u==='auto'){
+    st.textContent='Dis "Bonjour Jarvis" (2,5s)...';
+    const id=await fetch('/voice/identify',{method:'POST',headers:{'Authorization':'Bearer '+TOKEN_JS},body:await recPcm(2.5)}).then(x=>x.json());
+    u=id.user_id;st.textContent=id.matched?`Voix reconnue : ${u} (${id.score})`:`Voix inconnue (${id.score}) -> ${u}`;
+  } else st.textContent='Connexion...';
+  outCtx=new AudioContext();await outCtx.resume();window._jAna=outCtx.createAnalyser();window._jAna.fftSize=256;
+  // Micro-traitement DSP J.A.R.V.I.S. (0 ms latence : coupe-bas 115 Hz + présence 2.8 kHz + micro-réverb 13 ms très subtile)
+  const _jHp=outCtx.createBiquadFilter();_jHp.type='highpass';_jHp.frequency.value=115;
+  const _jEq=outCtx.createBiquadFilter();_jEq.type='peaking';_jEq.frequency.value=2800;_jEq.Q.value=1.1;_jEq.gain.value=2.6;
+  const _jDel=outCtx.createDelay(0.1);_jDel.delayTime.value=0.013;
+  const _jWet=outCtx.createGain();_jWet.gain.value=0.075;
+  const _jDry=outCtx.createGain();_jDry.gain.value=0.96;
+  window._jAna.connect(_jHp);_jHp.connect(_jEq);
+  _jEq.connect(_jDry);_jDry.connect(outCtx.destination);
+  _jEq.connect(_jDel);_jDel.connect(_jWet);_jWet.connect(outCtx.destination);
+  inCtx=new AudioContext();await inCtx.resume();
+  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+  manualStop=false;activeUser=u;
+  function openWs(){
+    const freshParam = $('fresh').checked ? '&fresh=1' : '';
+    ws=new WebSocket(`${location.protocol==='https:'?'wss':'ws'}://${location.host}/ws/live/${activeUser}?token=${TOKEN_JS}${tst.checked?'&test=1':''}${freshParam}`);ws.binaryType='arraybuffer';
+    ws.onmessage=e=>{
+      if(typeof e.data==='string'){
+        let m;try{m=JSON.parse(e.data);}catch{return;}
+        if(m.type==='ready'){
+          ready=true;
+          st.textContent=`Connecté (${m.display_name||m.user_id} · ${m.voice}${m.dry_run?' · MODE TEST':''})`;
+          btn.textContent='Arrêter';btn.className='stop';stopSpkBtn.style.display='inline-block';
+          // Réveil automatique sur le Web dès qu'on clique Démarrer !
+          ws.send(JSON.stringify({type:'client_wake'}));
+        } else if(m.type==='wake_state'){
+          setWakeUI(!!m.awake);
+        } else if(m.type==='profile_changed'){
+          if(m.user_id&&$('u'))$('u').value=m.user_id;
+          st.textContent=`Profil actif : ${m.display_name||m.user_id}`;
+        } else if(m.type==='last_caption'&&m.text){
+          captionEl.textContent=m.text;captionEl.style.display='block';
+        } else if(m.type==='view_close'){
+          closeWebView(false);
+        } else if(m.type==='view_card'){
+          vTitle.textContent=m.title||'Jarvis';vSub.textContent=m.subtitle||'';
+          vLines.innerHTML='';(m.lines||[]).forEach(l=>{const d=document.createElement('div');d.textContent=l;vLines.appendChild(d);});
+          vImg.style.display='none';vActions.style.display='none';vActions.innerHTML='';viewBox.style.display='flex';
+        } else if(m.type==='view_image'){
+          vTitle.textContent=m.caption||'Image Jarvis';vSub.textContent='';vLines.innerHTML='';
+          vActions.style.display='none';vActions.innerHTML='';viewBox.style.display='flex';
+        } else if(m.type==='confirm_popup'){
+          vTitle.textContent=m.title||'Confirmation requise';vSub.textContent='';
+          vLines.innerHTML='';const d=document.createElement('div');d.textContent=m.detail||'';vLines.appendChild(d);
+          vImg.style.display='none';vActions.innerHTML='';vActions.style.display='flex';
+          const bOk=document.createElement('button');bOk.className='ok';bOk.textContent='Confirmer';
+          bOk.onclick=()=>{ws.send(JSON.stringify({type:'confirm_reply',id:m.id,approved:true}));closeWebView(false);};
+          const bNo=document.createElement('button');bNo.className='rej';bNo.textContent='Annuler';
+          bNo.onclick=()=>{ws.send(JSON.stringify({type:'confirm_reply',id:m.id,approved:false}));closeWebView(false);};
+          vActions.append(bOk,bNo);viewBox.style.display='flex';
+        } else if(m.type==='tool'){window.dispatchEvent(new CustomEvent('jarvis-tool',{detail:m}));
+          if(m.status==='running'){addLog(`⏳ ${m.name}...`);}
+          else if(m.result){
+            addLog(`${m.result.dry_run?'[TEST]':'[RÉEL]'} ${m.name} -> ${JSON.stringify(m.result).slice(0,220)}`);
+            if(m.name==='propose_skill'&&!m.result.dry_run)refreshPending();
+          }
+        } else if(m.type==='interrupted'){
+          stopAudio();
+        } else if(m.type==='error'){
+          st.textContent='Erreur: '+m.detail;stop();
+        }
+        return;
+      }
+      const bytes=new Uint8Array(e.data);
+      // 1. Télémétrie 0xFA 0xCE (16 octets)
+      if(bytes.byteLength===16&&bytes[0]===0xFA&&bytes[1]===0xCE){window._jFeat=bytes;return;}
+      // 2. Image JPEG 0xFA 0xD0 -> affichage visuel (JAMAIS dans le haut-parleur !)
+      if(bytes.byteLength>4&&bytes[0]===0xFA&&bytes[1]===0xD0){
+        if(lastImgUrl)URL.revokeObjectURL(lastImgUrl);
+        lastImgUrl=URL.createObjectURL(new Blob([bytes.subarray(2)],{type:'image/jpeg'}));
+        vImg.src=lastImgUrl;vImg.style.display='block';viewBox.style.display='flex';
+        return;
+      }
+      // 3. Audio PCM16 24 kHz (garantit longueur paire + faible latence 45 ms)
+      const evenLen=bytes.byteLength&~1;if(evenLen<2)return;
+      const i16=new Int16Array(e.data,0,evenLen/2),f32=new Float32Array(i16.length);
+      for(let i=0;i<i16.length;i++)f32[i]=i16[i]/32768;
+      const ab=outCtx.createBuffer(1,f32.length,24000);ab.getChannelData(0).set(f32);
+      const s=outCtx.createBufferSource();s.buffer=ab;s.connect(window._jAna||outCtx.destination);
+      if(outCtx.state==='suspended')outCtx.resume();
+      if(nt<outCtx.currentTime+0.015)nt=outCtx.currentTime+0.045;
+      s.start(nt);nt+=ab.duration;srcs.push(s);
+      s.onended=()=>{srcs=srcs.filter(x=>x!==s);};
+    };
+    ws.onclose=()=>{
+      ready=false;stopAudio();
+      if(manualStop)return;
+      st.textContent='Redemarrage / reconnexion en cours...';
+      reconnTimer=setTimeout(openWs,2500);
+    };
+    ws.onerror=(e)=>{
+      console.warn('[WS] error', e);
+    };
+    ws.onopen=()=>{
+      // Connexion établie : réinitialiser manualStop pour permettre la reconnexion auto si coupure non voulue
+      manualStop=false;
+    };
+  }
+  openWs();
+  const src=inCtx.createMediaStreamSource(stream);
+  // AudioWorklet basse latence (32 ms hors thread UI) avec repli ScriptProcessorNode(1024)
+  if(inCtx.audioWorklet){
+    try{
+      const workletCode=`class MicPcmProc extends AudioWorkletProcessor{
+        constructor(){super();this._acc=[];this._len=0;}
+        process(inputs){
+          const ch=inputs[0]&&inputs[0][0];
+          if(ch){this._acc.push(new Float32Array(ch));this._len+=ch.length;
+            if(this._len>=1536){
+              const out=new Float32Array(this._len);let o=0;
+              for(const c of this._acc){out.set(c,o);o+=c.length;}
+              this._acc=[];this._len=0;this.port.postMessage(out,[out.buffer]);
+            }
+          }
+          return true;
+        }
+      } registerProcessor('mic-pcm-proc',MicPcmProc);`;
+      const blobUrl=URL.createObjectURL(new Blob([workletCode],{type:'application/javascript'}));
+      await inCtx.audioWorklet.addModule(blobUrl);URL.revokeObjectURL(blobUrl);
+      proc=new AudioWorkletNode(inCtx,'mic-pcm-proc');
+      proc.port.onmessage=ev=>{if(ready&&ws&&ws.readyState===1)ws.send(ds(ev.data,inCtx.sampleRate,16000));};
+      src.connect(proc);
+    }catch(e){proc=null;}
+  }
+  if(!proc){
+    proc=inCtx.createScriptProcessor(1024,1,1);
+    const mute=inCtx.createGain();mute.gain.value=0;
+    proc.onaudioprocess=ev=>{if(ready&&ws&&ws.readyState===1)ws.send(ds(ev.inputBuffer.getChannelData(0),inCtx.sampleRate,16000));};
+    src.connect(proc);proc.connect(mute);mute.connect(inCtx.destination);
+  }
+};
+renderAuthBar();refreshHealth();refreshEnr();refreshPending();setInterval(()=>{refreshHealth();refreshPending();},15000);
+</script>
+<!--FACE_START--><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script><script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+const cv = document.getElementById('face');
+if (cv) {
+  // === 1. RENDU THREE.JS + UNREALBLOOM HDR ===
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const W = Math.max(cv.clientWidth || cv.width || 460, Math.min(540, window.innerWidth - 28));
+  const H = Math.round(W * 0.90);
+  cv.style.width = W + 'px';
+  cv.style.height = H + 'px';
+
+  const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(W, H, false);
+  renderer.setClearColor(0x01040a, 1);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.90;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(42, W / H, 0.1, 60);
+  const baseCamZ = 4.65 / Math.min(1, W / H);
+  camera.position.set(0, 0, baseCamZ);
+
+  const composer = new EffectComposer(renderer);
+  composer.setPixelRatio(dpr);
+  composer.setSize(W, H);
+  composer.addPass(new RenderPass(scene, camera));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(W, H), 0.30, 0.25, 0.72);
+  composer.addPass(bloom);
+
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
+
+  class Spring {
+    constructor(v = 0, k = 0.065, d = 0.80) { this.v = v; this.vel = 0; this.k = k; this.d = d; }
+    to(target) { this.vel = (this.vel + (target - this.v) * this.k) * this.d; this.v += this.vel; return this.v; }
+  }
+
+  function fibPoint(i, n, r) {
+    const y = 1 - (2 * (i + 0.5)) / Math.max(1, n);
+    const rad = Math.sqrt(Math.max(0, 1 - y * y));
+    const th = i * GOLDEN_ANGLE;
+    return [Math.cos(th) * rad * r, y * r, Math.sin(th) * rad * r];
+  }
+
+  // Shader de points lumineux circulaires doux
+  const makePointMat = (sizeMul = 1.0) => new THREE.ShaderMaterial({
+    uniforms: { uPR: { value: dpr * sizeMul } },
+    vertexShader: `
+      attribute vec3 aColor;
+      attribute float aSize;
+      attribute float aAlpha;
+      varying vec3 vColor;
+      varying float vAlpha;
+      uniform float uPR;
+      void main() {
+        vColor = aColor;
+        vAlpha = aAlpha;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = clamp(aSize * uPR * (4.2 / max(1.0, -mv.z)), 1.0, 48.0);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: `
+      varying vec3 vColor;
+      varying float vAlpha;
+      void main() {
+        vec2 uv = gl_PointCoord - 0.5;
+        float d = length(uv) * 2.0;
+        if (d > 1.0) discard;
+        float core = exp(-d * d * 4.5);
+        float halo = exp(-d * d * 1.4) * 0.45;
+        gl_FragColor = vec4(vColor, (core + halo) * vAlpha);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending
+  });
+
+  // Groupes principaux (pour le regard autonome et le parallaxe)
+  const root = new THREE.Group();
+  const coreGroup = new THREE.Group();
+  const hudRoot = new THREE.Group();
+  scene.add(root);
+  root.add(coreGroup);
+  root.add(hudRoot);
+
+  // === 2. ENVELOPPE FRESNEL CYAN (signature jarvisjc.duckdns.org) ===
+  const fresnelMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Color(0x38d6ff) },
+      uIntensity: { value: 0.42 }
+    },
+    vertexShader: `
+      varying vec3 vNormal;
+      varying vec3 vView;
+      void main() {
+        vNormal = normalize(normalMatrix * normal);
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vView = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uColor;
+      uniform float uIntensity;
+      varying vec3 vNormal;
+      varying vec3 vView;
+      void main() {
+        float f = pow(1.0 - max(0.0, dot(vNormal, vView)), 3.2);
+        gl_FragColor = vec4(uColor, f * uIntensity);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending
+  });
+  const fresnelMesh = new THREE.Mesh(new THREE.SphereGeometry(0.95, 48, 48), fresnelMat);
+  coreGroup.add(fresnelMesh);
+
+  // === 3. CŒUR INCANDESCENT AMBRE/OR + 4 RUBANS ENTRELACÉS ===
+  const heartGroup = new THREE.Group();
+  coreGroup.add(heartGroup);
+
+  function makeGlowTex() {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g = c.getContext('2d');
+    const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gr.addColorStop(0.0, 'rgba(255,255,255,0.85)');
+    gr.addColorStop(0.12, 'rgba(255,255,255,0.38)');
+    gr.addColorStop(0.38, 'rgba(255,255,255,0.10)');
+    gr.addColorStop(1.0, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(c);
+  }
+  const glowTex = makeGlowTex();
+  const heartInner = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: glowTex, color: 0xfff4d6, transparent: true, opacity: 0.40, blending: THREE.AdditiveBlending, depthWrite: false
+  }));
+  const heartOuter = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: glowTex, color: 0xffaa2e, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false
+  }));
+  heartInner.scale.set(0.28, 0.28, 1);
+  heartOuter.scale.set(0.76, 0.76, 1);
+  heartGroup.add(heartOuter, heartInner);
+
+  const ribbonDefs = [
+    { rx: 0.4,  ry: 0.0, rz: 0.2,  sp:  0.022, r: 0.20, ph: 0.0, minAge: 0.0  },
+    { rx: 1.2,  ry: 1.5, rz: -0.6, sp: -0.018, r: 0.24, ph: 2.1, minAge: 0.0  },
+    { rx: -0.9, ry: 2.6, rz: 0.8,  sp:  0.015, r: 0.17, ph: 4.2, minAge: 0.25 },
+    { rx: 0.8,  ry: 3.8, rz: -1.1, sp: -0.013, r: 0.28, ph: 1.1, minAge: 0.60 }
+  ];
+  const coreRibbons = ribbonDefs.map(d => {
+    const segs = 64;
+    const pos = new Float32Array((segs + 1) * 3);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const mat = new THREE.LineBasicMaterial({
+      color: 0xfff4d6, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    const line = new THREE.Line(geo, mat);
+    line.rotation.set(d.rx, d.ry, d.rz);
+    heartGroup.add(line);
+    return { ...d, line, pos, geo, mat, segs };
+  });
+
+  // === 4. RÉSEAU NEURONAL ÉVOLUTIF (240 nœuds max, UMAP 3D Colab + Fibonacci) ===
+  const MAX_NET = 240;
+  const MAX_EDGES = 620;
+  const netNodes = Array.from({ length: MAX_NET }, (_, i) => {
+    const isCore = i < 24;
+    const [bx, by, bz] = fibPoint(isCore ? i : i - 24, isCore ? 24 : MAX_NET - 24, isCore ? (0.14 + (i % 3) * 0.05) : (0.30 + ((i * 37) % 100) / 100 * 0.52));
+    return {
+      id: `latent:${i}`,
+      x: bx, y: by, z: bz,
+      tx: bx, ty: by, tz: bz,
+      r: Math.hypot(bx, by, bz),
+      isCore,
+      band: clamp(Math.floor(((by + 1) * 0.5) * 9), 0, 8),
+      ph: Math.random() * 6.283,
+      imp: 0.4,
+      cluster: -1,
+      unlockAge: isCore ? (i / 24) * 0.12 : (i - 24) / (MAX_NET - 24),
+      vis: 0,
+      energy: 0,
+      thinkGlow: 0,
+      agitation: 0
+    };
+  });
+
+  let netEdges = [];
+  let adj = Array.from({ length: MAX_NET }, () => []);
+
+  function rebuildEdges(realRelations = [], semanticLinks = [], idToIdx = new Map()) {
+    netEdges = [];
+    adj = Array.from({ length: MAX_NET }, () => []);
+    const seen = new Set();
+    const pushEdge = (a, b, strength, real) => {
+      if (a === b || a < 0 || b < 0 || a >= MAX_NET || b >= MAX_NET || netEdges.length >= MAX_EDGES) return;
+      const key = a < b ? `${a}-${b}` : `${b}-${a}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      const idx = netEdges.length;
+      netEdges.push({
+        a, b, strength, real, glow: 0,
+        warm: netNodes[a].r < 0.48 && netNodes[b].r < 0.48,
+        unlockAge: Math.max(netNodes[a].unlockAge, netNodes[b].unlockAge)
+      });
+      adj[a].push({ to: b, edgeIdx: idx });
+      adj[b].push({ to: a, edgeIdx: idx });
+    };
+
+    // 1. Vraies relations KG (plasticité réelle : weight + coactivations)
+    for (const r of realRelations) {
+      const a = idToIdx.get(r.src), b = idToIdx.get(r.dst);
+      if (a !== undefined && b !== undefined) {
+        pushEdge(a, b, clamp((r.w || 0.5) + Math.log1p(r.co || 1) * 0.35, 0.5, 2.2), true);
+      }
+    }
+    // 2. Liens sémantiques calculés par Google Colab
+    for (const l of semanticLinks) {
+      const a = idToIdx.get(l[0]), b = idToIdx.get(l[1]);
+      if (a !== undefined && b !== undefined) {
+        pushEdge(a, b, clamp((l[2] || 0.8) * 1.1, 0.5, 1.5), true);
+      }
+    }
+    // 3. Complément k-NN pour la cohésion organique
+    for (let i = 0; i < MAX_NET; i++) {
+      const d = [];
+      const ni = netNodes[i];
+      for (let j = 0; j < MAX_NET; j++) {
+        if (i === j) continue;
+        const nj = netNodes[j];
+        const dx = ni.tx - nj.tx, dy = ni.ty - nj.ty, dz = ni.tz - nj.tz;
+        d.push({ j, dist: dx * dx + dy * dy + dz * dz });
+      }
+      d.sort((a, b) => a.dist - b.dist);
+      for (let k = 0; k < 2; k++) pushEdge(i, d[k].j, 0.45, false);
+    }
+  }
+  rebuildEdges();
+
+  const edgePos = new Float32Array(MAX_EDGES * 6);
+  const edgeCol = new Float32Array(MAX_EDGES * 6);
+  const edgeGeo = new THREE.BufferGeometry();
+  edgeGeo.setAttribute('position', new THREE.BufferAttribute(edgePos, 3));
+  edgeGeo.setAttribute('color', new THREE.BufferAttribute(edgeCol, 3));
+  coreGroup.add(new THREE.LineSegments(edgeGeo, new THREE.LineBasicMaterial({
+    vertexColors: true, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false
+  })));
+
+  const nodePos = new Float32Array(MAX_NET * 3);
+  const nodeCol = new Float32Array(MAX_NET * 3);
+  const nodeSz  = new Float32Array(MAX_NET);
+  const nodeAlp = new Float32Array(MAX_NET);
+  const nodeGeo = new THREE.BufferGeometry();
+  nodeGeo.setAttribute('position', new THREE.BufferAttribute(nodePos, 3));
+  nodeGeo.setAttribute('aColor', new THREE.BufferAttribute(nodeCol, 3));
+  nodeGeo.setAttribute('aSize', new THREE.BufferAttribute(nodeSz, 1));
+  nodeGeo.setAttribute('aAlpha', new THREE.BufferAttribute(nodeAlp, 1));
+  coreGroup.add(new THREE.Points(nodeGeo, makePointMat(1.25)));
+
+  // Étincelles synaptiques continues
+  const MAX_SPARKS = 80;
+  const sparks = [];
+  const spPos = new Float32Array(MAX_SPARKS * 3);
+  const spCol = new Float32Array(MAX_SPARKS * 3);
+  const spSz  = new Float32Array(MAX_SPARKS);
+  const spAlp = new Float32Array(MAX_SPARKS);
+  const spGeo = new THREE.BufferGeometry();
+  spGeo.setAttribute('position', new THREE.BufferAttribute(spPos, 3));
+  spGeo.setAttribute('aColor', new THREE.BufferAttribute(spCol, 3));
+  spGeo.setAttribute('aSize', new THREE.BufferAttribute(spSz, 1));
+  spGeo.setAttribute('aAlpha', new THREE.BufferAttribute(spAlp, 1));
+  coreGroup.add(new THREE.Points(spGeo, makePointMat(1.4)));
+
+  function spawnSpark(forceWarm = false) {
+    if (sparks.length >= MAX_SPARKS || !netEdges.length) return;
+    const activeRatio = 0.14 + maturity * 0.86;
+    for (let tries = 0; tries < 6; tries++) {
+      const e = netEdges[Math.floor(Math.random() * netEdges.length)];
+      if (e.unlockAge <= activeRatio) {
+        sparks.push({ e, t: 0, rev: Math.random() < 0.5, speed: 0.025 + Math.random() * 0.035, warm: forceWarm || e.warm });
+        return;
+      }
+    }
+  }
+
+  // === 5. 6 PISTES DE DONNÉES INCLINÉES INTERNES (J.A.R.V.I.S. Age of Ultron) ===
+  const dataRingDefs = [
+    { r: 0.36, rx: 0.35, ry: 0.2, rz: 0.1,  sp:  0.0040, segs: 16, thick: 0.011, warm: true,  minAge: 0.0  },
+    { r: 0.48, rx: -0.7, ry: 1.2, rz: -0.3, sp: -0.0030, segs: 20, thick: 0.008, warm: true,  minAge: 0.1  },
+    { r: 0.60, rx: 1.0,  ry: 0.5, rz: 0.5,  sp:  0.0022, segs: 24, thick: 0.010, warm: true,  minAge: 0.3  },
+    { r: 0.72, rx: -0.4, ry: 2.1, rz: 0.6,  sp: -0.0016, segs: 28, thick: 0.007, warm: false, minAge: 0.5  },
+    { r: 0.84, rx: 1.25, ry: 1.4, rz: -0.5, sp:  0.0012, segs: 30, thick: 0.007, warm: false, minAge: 0.7  },
+    { r: 0.54, rx: 1.5,  ry: 0.0, rz: 1.2,  sp:  0.0028, segs: 18, thick: 0.008, warm: true,  minAge: 0.85 }
+  ];
+  const dataRings = dataRingDefs.map(cfg => {
+    const g = new THREE.Group();
+    g.rotation.set(cfg.rx, cfg.ry, cfg.rz);
+    const mat = new THREE.MeshBasicMaterial({
+      color: cfg.warm ? 0xffaa30 : 0x38d6ff, transparent: true, opacity: 0.38,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+    });
+    const step = (Math.PI * 2) / cfg.segs;
+    for (let i = 0; i < cfg.segs; i++) {
+      if (Math.random() < 0.25) continue;
+      const len = step * (0.28 + Math.random() * 0.52);
+      const th = cfg.thick * (Math.random() < 0.25 ? 2.0 : 1.0);
+      g.add(new THREE.Mesh(new THREE.RingGeometry(cfg.r - th, cfg.r, 10, 1, i * step, len), mat));
+    }
+    coreGroup.add(g);
+    return { ...cfg, g, mat, snap: 0, vis: 0, lit: 0 };
+  });
+
+  function pulseRings(count = 3, kick = 0.025) {
+    for (let i = 0; i < count; i++) {
+      const r = dataRings[Math.floor(Math.random() * dataRings.length)];
+      r.lit = 1.0;
+      r.snap = (Math.random() < 0.5 ? 1 : -1) * kick;
+    }
+  }
+
+  // === 6. 4 ANNEAUX HUD STARK EXTERNES + TICKS (étendus et bien visibles) ===
+  function makeHudRing(r, thick, segs, fill, color, alpha, sp, minAge, ticks = 0) {
+    const g = new THREE.Group();
+    const mat = new THREE.MeshBasicMaterial({
+      color, transparent: true, opacity: alpha, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+    });
+    const step = (Math.PI * 2) / segs;
+    for (let i = 0; i < segs; i++) {
+      g.add(new THREE.Mesh(new THREE.RingGeometry(r - thick, r, 48, 1, i * step, step * fill), mat));
+    }
+    if (ticks > 0) {
+      const tp = new Float32Array(ticks * 6);
+      for (let i = 0; i < ticks; i++) {
+        const a = (i / ticks) * Math.PI * 2;
+        const len = i % 8 === 0 ? 0.055 : 0.024;
+        tp[i * 6] = Math.cos(a) * (r - len); tp[i * 6 + 1] = Math.sin(a) * (r - len); tp[i * 6 + 2] = 0;
+        tp[i * 6 + 3] = Math.cos(a) * r;     tp[i * 6 + 4] = Math.sin(a) * r;     tp[i * 6 + 5] = 0;
+      }
+      const tg = new THREE.BufferGeometry();
+      tg.setAttribute('position', new THREE.BufferAttribute(tp, 3));
+      g.add(new THREE.LineSegments(tg, new THREE.LineBasicMaterial({
+        color: 0x06b6d4, transparent: true, opacity: 0.38, blending: THREE.AdditiveBlending, depthWrite: false
+      })));
+    }
+    hudRoot.add(g);
+    return { g, mat, baseAlpha: alpha, sp, minAge, vis: 0 };
+  }
+  const hudRings = [
+    makeHudRing(1.06, 0.008, 1, 1.00, 0x06b6d4, 0.40,  0.0012, 0.0,  96),
+    makeHudRing(1.13, 0.016, 3, 0.56, 0x38bdf8, 0.46, -0.0018, 0.0,  0),
+    makeHudRing(1.32, 0.011, 4, 0.40, 0x0284c7, 0.34,  0.0010, 0.35, 48),
+    makeHudRing(1.42, 0.007, 2, 0.34, 0x38bdf8, 0.26, -0.0007, 0.65, 0)
+  ];
+
+  // === 7. COURONNE VOCALE 160 BARRES + CRÊTES FLOTTANTES (v13 étendue) ===
+  const BARS = 160;
+  const CROWN_R = 1.16;
+  const MAX_BAR_H = 0.24;
+  const barVals = new Float32Array(BARS);
+  const barPeaks = new Float32Array(BARS);
+  const barPos = new Float32Array(BARS * 6);
+  const barCol = new Float32Array(BARS * 6);
+  const barGeo = new THREE.BufferGeometry();
+  barGeo.setAttribute('position', new THREE.BufferAttribute(barPos, 3));
+  barGeo.setAttribute('color', new THREE.BufferAttribute(barCol, 3));
+  hudRoot.add(new THREE.LineSegments(barGeo, new THREE.LineBasicMaterial({
+    vertexColors: true, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false
+  })));
+
+  const pkPos = new Float32Array(BARS * 3);
+  const pkCol = new Float32Array(BARS * 3);
+  const pkSz  = new Float32Array(BARS);
+  const pkAlp = new Float32Array(BARS);
+  const pkGeo = new THREE.BufferGeometry();
+  pkGeo.setAttribute('position', new THREE.BufferAttribute(pkPos, 3));
+  pkGeo.setAttribute('aColor', new THREE.BufferAttribute(pkCol, 3));
+  pkGeo.setAttribute('aSize', new THREE.BufferAttribute(pkSz, 1));
+  pkGeo.setAttribute('aAlpha', new THREE.BufferAttribute(pkAlp, 1));
+  hudRoot.add(new THREE.Points(pkGeo, makePointMat(1.1)));
+
+  // Fin anneau de base fixe 360° de la couronne
+  const baseRingGeo = new THREE.RingGeometry(CROWN_R - 0.006, CROWN_R, 128);
+  const baseRingMat = new THREE.MeshBasicMaterial({
+    color: 0x38d6ff, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+  });
+  hudRoot.add(new THREE.Mesh(baseRingGeo, baseRingMat));
+
+  // === 8. 720 PARTICULES ORBITALES UNIFORMES (zéro amas aux pôles ni au centre) ===
+  const DUST_N = 720;
+  const dust = Array.from({ length: DUST_N }, (_, i) => {
+    const u = Math.random(), v = Math.random();
+    const th = u * Math.PI * 2, basePh = Math.acos(2 * v - 1);
+    const inner = Math.random() < 0.42;
+    return {
+      th, basePh, inner,
+      r: inner ? (0.20 + Math.random() * 0.34) : (0.52 + Math.random() * 0.42),
+      st: (Math.random() - 0.5) * 0.0020,
+      phase: Math.random() * 6.283,
+      sz: inner ? (1.8 + Math.random() * 2.0) : (1.2 + Math.random() * 1.8),
+      minAge: i / DUST_N
+    };
+  });
+  const dPos = new Float32Array(DUST_N * 3);
+  const dCol = new Float32Array(DUST_N * 3);
+  const dSz  = new Float32Array(DUST_N);
+  const dAlp = new Float32Array(DUST_N);
+  const dGeo = new THREE.BufferGeometry();
+  dGeo.setAttribute('position', new THREE.BufferAttribute(dPos, 3));
+  dGeo.setAttribute('aColor', new THREE.BufferAttribute(dCol, 3));
+  dGeo.setAttribute('aSize', new THREE.BufferAttribute(dSz, 1));
+  dGeo.setAttribute('aAlpha', new THREE.BufferAttribute(dAlp, 1));
+  coreGroup.add(new THREE.Points(dGeo, makePointMat(0.95)));
+
+  // === 9. RÉFLEXION ORGANIQUE IRM (BFS profondeur 3 + clusters Colab) ===
+  let thoughtTimer = null, eurekaFlash = 0;
+  function igniteCluster(seedIdx, depthMax = 3, isWarm = false) {
+    const visited = new Set([seedIdx]);
+    const queue = [{ idx: seedIdx, d: 0 }];
+    const activeRatio = 0.14 + maturity * 0.86;
+    while (queue.length) {
+      const { idx, d } = queue.shift();
+      const delay = d * 135 + Math.random() * 85;
+      setTimeout(() => {
+        const n = netNodes[idx];
+        if (!n) return;
+        n.thinkGlow = Math.max(n.thinkGlow, 1.4 - d * 0.25);
+        n.agitation = Math.max(n.agitation, 1.0 - d * 0.20);
+        n.energy = Math.max(n.energy, 1.4 - d * 0.22);
+      }, delay);
+      if (d < depthMax) {
+        for (const nb of adj[idx]) {
+          if (!visited.has(nb.to) && netNodes[nb.to].unlockAge <= activeRatio) {
+            visited.add(nb.to);
+            queue.push({ idx: nb.to, d: d + 1 });
+            setTimeout(() => {
+              const e = netEdges[nb.edgeIdx];
+              if (!e) return;
+              e.glow = Math.max(e.glow, 1.3 - d * 0.2);
+              if (sparks.length < MAX_SPARKS) {
+                sparks.push({ e, t: 0, rev: e.b === idx, speed: 0.045 + Math.random() * 0.03, warm: isWarm || d === 0 });
+              }
+            }, delay + 40);
+          }
+        }
+      }
+    }
+  }
+
+  function runThoughtCycle() {
+    clearTimeout(thoughtTimer);
+    if (curState !== 2) return;
+    const activeRatio = 0.14 + maturity * 0.86;
+    const pool = [];
+    for (let i = 0; i < MAX_NET; i++) if (netNodes[i].unlockAge <= activeRatio) pool.push(i);
+    if (!pool.length) return;
+    for (let k = 0; k < 3; k++) {
+      const seed = pool[Math.floor(Math.random() * pool.length)];
+      setTimeout(() => {
+        if (curState !== 2) return;
+        igniteCluster(seed, 3, k === 0 || k === 2);
+        pulseRings(2, 0.018);
+      }, k * 340);
+    }
+    thoughtTimer = setTimeout(() => {
+      if (curState !== 2) return;
+      eurekaFlash = 0.72;
+      thoughtTimer = setTimeout(runThoughtCycle, 950 + Math.random() * 450);
+    }, 1350);
+  }
+
+  // === 10. SYNCHRONISATION RÉELLE AVEC /api/brain/snapshot (jarvis.db + Colab) ===
+  let maturity = 0.45;
+  const affect = { valence: 0.3, arousal: 0.35, energy: 0.78, curiosity: 0.55 };
+  let lastKnownIds = new Set();
+  let firstSnap = true;
+
+  async function refreshBrain() {
+    const tok = localStorage.getItem('jarvis_api_token') || '';
+    if (!tok) return;
+    try {
+      const res = await fetch('/api/brain/snapshot', { headers: { 'X-Jarvis-Token': tok } });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (typeof data.maturity === 'number') maturity = clamp(data.maturity, 0.08, 1.0);
+      if (data.affect) Object.assign(affect, data.affect);
+
+      const posMap = (data.colab && data.colab.positions) || {};
+      const cluMap = (data.colab && data.colab.clusters) || {};
+      const realItems = [
+        ...(data.entities || []).map(e => ({ id: e.id, isCore: true, imp: clamp(0.5 + e.act * 0.5, 0.3, 1.2) })),
+        ...(data.memories || []).map(m => ({ id: m.id, isCore: false, imp: clamp(m.imp + m.rec * 0.05, 0.25, 1.2) }))
+      ];
+
+      const idToIdx = new Map();
+      const total = Math.min(MAX_NET, realItems.length);
+      for (let i = 0; i < total; i++) {
+        const it = realItems[i];
+        const n = netNodes[i];
+        const isNew = !firstSnap && !lastKnownIds.has(it.id);
+        n.id = it.id;
+        n.isCore = it.isCore;
+        n.imp = it.imp;
+        n.cluster = cluMap[it.id] !== undefined ? cluMap[it.id] : -1;
+        n.unlockAge = 0;
+        const p = posMap[it.id] || fibPoint(i, Math.max(1, total), it.isCore ? (0.18 + (i % 3) * 0.07) : (0.38 + (i % 4) * 0.11));
+        n.tx = p[0]; n.ty = p[1]; n.tz = p[2];
+        n.r = Math.hypot(p[0], p[1], p[2]);
+        n.band = clamp(Math.floor(((p[1] + 1) * 0.5) * 9), 0, 8);
+        idToIdx.set(it.id, i);
+        if (isNew) {
+          n.x = 0; n.y = 0; n.z = 0;
+          igniteCluster(i, 2, true);
+        }
+      }
+      lastKnownIds = new Set(realItems.slice(0, total).map(x => x.id));
+      rebuildEdges(data.relations || [], (data.colab && data.colab.semantic_links) || [], idToIdx);
+      firstSnap = false;
+    } catch {}
+  }
+  refreshBrain();
+  setInterval(refreshBrain, 15000);
+
+  // Réaction instantanée aux événements WS (tool / interrupted)
+  window.addEventListener('jarvis-tool', () => {
+    pulseRings(4, 0.028);
+    const activeRatio = 0.14 + maturity * 0.86;
+    const seed = Math.floor(Math.random() * Math.max(1, Math.floor(MAX_NET * activeRatio)));
+    igniteCluster(seed, 3, true);
+    setTimeout(refreshBrain, 1200);
+  });
+
+  // === 11. REGARD AUTONOME + INTERACTION SOURIS ===
+  let gazeX = 0, gazeY = 0, tgX = 0, tgY = 0, nextSaccade = 0;
+  cv.addEventListener('pointermove', e => {
+    const r = cv.getBoundingClientRect();
+    tgY = (((e.clientX - r.left) / r.width) * 2 - 1) * 0.28;
+    tgX = (((e.clientY - r.top) / r.height) * 2 - 1) * 0.20;
+  });
+  cv.addEventListener('pointerleave', () => { tgX = 0; tgY = 0; });
+
+  // === 12. BOUCLE 60 FPS ===
+  const spListen = new Spring(0, 0.08, 0.80);
+  const spThink  = new Spring(0, 0.07, 0.80);
+  const spSpeak  = new Spring(0, 0.16, 0.78);
+  const spZoom   = new Spring(0, 0.08, 0.82);
+
+  let curState = 0, lastState = 0, lastSoundAt = 0, prevRms = 0;
+  let smoothEnv = 0, smoothMic = 0, smoothPitch = 0.5, smoothOnset = 0;
+  const bands = new Float32Array(9);
+  let anaFreq = null, anaTime = null;
+  const cTmp = new THREE.Color();
+  const cHeart = new THREE.Color();
+  const cCyan = new THREE.Color(0x38d6ff);
+  const cWhite = new THREE.Color(0xfffdf5);
+  let lastTick = 0, lastSpark = 0;
+
+  function animate(ts) {
+    requestAnimationFrame(animate);
+    const t = ts * 0.001;
+
+    // Lecture télémétrie réseau 50 Hz (état + micro) + ANALYSE AUDIO LOCALE 0 ms (window._jAna)
+    const f = window._jFeat;
+    let netState = 0;
+    if (f && f.byteLength >= 16) {
+      netState = f[2];
+      const rawMic = f[15] / 255;
+      smoothMic = lerp(smoothMic, rawMic, rawMic > smoothMic ? 0.52 : 0.18);
+    } else {
+      smoothMic *= 0.88;
+    }
+
+    // Analyse DIRECTE du flux haut-parleur (0 ms de décalage avec ce que tu entends !)
+    const ana = window._jAna;
+    let hasLocalAudio = false;
+    if (ana) {
+      if (!anaFreq || anaFreq.length !== ana.frequencyBinCount) {
+        anaFreq = new Uint8Array(ana.frequencyBinCount);
+        anaTime = new Uint8Array(ana.fftSize);
+        ana.smoothingTimeConstant = 0.35; // vif et réactif aux syllabes
+      }
+      ana.getByteTimeDomainData(anaTime);
+      let sumSq = 0;
+      for (let i = 0; i < anaTime.length; i++) {
+        const v = (anaTime[i] - 128) / 128;
+        sumSq += v * v;
+      }
+      const rms = Math.sqrt(sumSq / anaTime.length);
+      const gated = rms > 0.012 ? clamp((rms - 0.012) * 5.2, 0, 1.25) : 0;
+
+      // Attaque syllabique (dérivée positive du RMS réel)
+      const delta = gated - prevRms;
+      prevRms = lerp(prevRms, gated, 0.45);
+      if (delta > 0.09) smoothOnset = Math.max(smoothOnset, clamp(delta * 2.8, 0, 1.0));
+      else smoothOnset *= 0.72;
+
+      // Enveloppe fluide et confortable (pas d'effet stroboscope)
+      smoothEnv = lerp(smoothEnv, gated, gated > smoothEnv ? 0.42 : 0.16);
+
+      // Vraies bandes FFT + centroïde spectral (timbre grave <-> aigu)
+      ana.getByteFrequencyData(anaFreq);
+      const binEdges = [1, 2, 4, 6, 10, 16, 26, 42, 68, Math.min(110, anaFreq.length)];
+      let wSum = 0, vSum = 0;
+      for (let b = 0; b < 9; b++) {
+        let acc = 0, cnt = 0;
+        for (let k = binEdges[b]; k < binEdges[b + 1]; k++) { acc += anaFreq[k]; cnt++; }
+        const val = cnt ? clamp((acc / (cnt * 255)) * 1.45, 0, 1.2) : 0;
+        bands[b] = lerp(bands[b], val, val > bands[b] ? 0.68 : 0.24);
+        wSum += val * (b / 8);
+        vSum += val;
+      }
+      if (vSum > 0.25 && gated > 0.02) {
+        const centroid = clamp(wSum / vSum, 0.05, 0.95);
+        smoothPitch = lerp(smoothPitch, centroid, 0.26);
+      } else {
+        smoothPitch = lerp(smoothPitch, 0.5, 0.05);
+      }
+
+      if (rms > 0.014) lastSoundAt = ts;
+      hasLocalAudio = (ts - lastSoundAt) < 240; // léger maintien entre 2 mots d'une même phrase
+    } else if (f && f.byteLength >= 16) {
+      // Repli réseau si _jAna n'est pas encore initialisé
+      const rawEnv = f[3] / 255;
+      smoothEnv = lerp(smoothEnv, rawEnv, rawEnv > smoothEnv ? 0.58 : 0.22);
+      smoothPitch = lerp(smoothPitch, f[4] / 255, 0.24);
+      smoothOnset = Math.max(smoothOnset * 0.74, f[5] / 255);
+      for (let i = 0; i < 9; i++) bands[i] = lerp(bands[i], f[6 + i] / 255, 0.45);
+    } else {
+      smoothEnv *= 0.85; smoothOnset *= 0.72;
+      smoothPitch = lerp(smoothPitch, 0.5, 0.05);
+      for (let i = 0; i < 9; i++) bands[i] *= 0.85;
+    }
+
+    // L'état PAROLE suit le son RÉEL qui sort de tes enceintes (zéro désynchro réseau)
+    if (hasLocalAudio) curState = 3;
+    else curState = (netState === 3 ? 1 : netState);
+
+    if (curState === 2 && lastState !== 2) runThoughtCycle();
+    if (curState !== 2 && lastState === 2) clearTimeout(thoughtTimer);
+    if (curState !== 3 && lastState === 3) setTimeout(refreshBrain, 800);
+    lastState = curState;
+
+    const sListen = clamp(spListen.to(curState === 1 ? 1 : 0), 0, 1);
+    const sThink  = clamp(spThink.to(curState === 2 ? 1 : 0), 0, 1);
+    const sSpeak  = clamp(spSpeak.to(curState === 3 ? 1 : 0), 0, 1);
+    eurekaFlash *= 0.92;
+
+    const hour = new Date().getHours();
+    const night = (hour >= 23 || hour < 6) ? 0.74 : 1.0;
+    const energy = clamp(affect.energy || 0.78, 0.25, 1.1) * night;
+    const valence = clamp(affect.valence || 0.3, -1, 1);
+
+    // Regard autonome
+    if (curState === 0 && ts > nextSaccade) {
+      nextSaccade = ts + lerp(3600, 1500, energy) + Math.random() * 1600;
+      if (Math.abs(tgX) < 0.05 && Math.abs(tgY) < 0.05) {
+        tgX = (Math.random() - 0.5) * 0.12; tgY = (Math.random() - 0.5) * 0.16;
+      }
+    }
+    gazeX = lerp(gazeX, tgX, 0.045); gazeY = lerp(gazeY, tgY, 0.045);
+
+    const spk = sSpeak * clamp(smoothEnv + smoothOnset * 0.3, 0, 1.3);
+    const lst = sListen * smoothMic;
+    const zoom = spZoom.to(sListen * 0.30 + spk * 0.08 - sThink * 0.05);
+    camera.position.z = baseCamZ - zoom;
+
+    const speedMult = (0.35 + energy * 0.85) * lerp(1, 0.20, sListen) * lerp(1, 0.55, sThink) * (1 + spk * 0.8);
+    coreGroup.rotation.y += 0.0022 * speedMult;
+    root.rotation.x = gazeX;
+    root.rotation.y = gazeY;
+
+    const thinkDim = lerp(1.0, 0.28, sThink);
+    const breath = 1 + Math.sin(t * (0.85 + energy * 0.6)) * (0.016 + energy * 0.010);
+
+    // Couleur du cœur : ambre/or modulé par valence + timbre (pitch) <-> cyan Arc Reactor en écoute
+    const baseG = clamp(160 + valence * 38 + (smoothPitch - 0.5) * 48, 95, 232) / 255;
+    const baseB = clamp(42 + Math.max(0, valence) * 48 + Math.max(0, smoothPitch - 0.5) * 95, 18, 175) / 255;
+    cHeart.setRGB(lerp(1.0, 0.22, sListen), lerp(baseG, 0.84, sListen), lerp(baseB, 1.0, sListen));
+
+    // A. Enveloppe Fresnel (gonflement doux et confortable, jamais agressif pour les yeux)
+    const bass = bands[0] * 0.5 + bands[1] * 0.35 + bands[2] * 0.15;
+    const voiceSwell = clamp(spk * 0.10 + sSpeak * bass * 0.06, 0, 0.18);
+    const fScale = (0.86 + maturity * 0.07) * breath * (1 + voiceSwell + lst * 0.04);
+    fresnelMesh.scale.setScalar(fScale);
+    fresnelMat.uniforms.uIntensity.value = (0.34 + lst * 0.26 + spk * 0.16) * lerp(1, 0.65, sThink);
+
+    // B. Cœur incandescent fin et doux
+    heartGroup.position.y = sSpeak * (smoothPitch - 0.5) * 0.12;
+    const hScale = (0.76 + maturity * 0.12 + spk * 0.36 + sSpeak * bass * 0.22 + lst * 0.20 + eurekaFlash * 0.28);
+    heartInner.scale.set(0.28 * hScale, 0.28 * hScale, 1);
+    heartOuter.scale.set(0.76 * hScale, 0.76 * hScale, 1);
+    heartInner.material.opacity = clamp((0.36 + spk * 0.28 + lst * 0.18 + eurekaFlash * 0.3) * lerp(1, 0.6, sThink), 0, 0.78);
+    heartOuter.material.color.copy(cHeart);
+    heartOuter.material.opacity = clamp((0.26 + spk * 0.22 + lst * 0.18 + eurekaFlash * 0.25) * lerp(1, 0.6, sThink), 0, 0.62);
+    bloom.strength = 0.24 + spk * 0.08 + lst * 0.06 + eurekaFlash * 0.10;
+
+    for (const rb of coreRibbons) {
+      const vis = clamp((maturity - rb.minAge) * 4, 0, 1);
+      rb.line.visible = vis > 0.01;
+      if (!rb.line.visible) continue;
+      rb.line.rotation.y += rb.sp * (0.5 + energy * 0.8 + spk * 2.4 + sThink * 1.4);
+      rb.mat.opacity = vis * (0.34 + spk * 0.45 + lst * 0.28);
+      for (let i = 0; i <= rb.segs; i++) {
+        const a = (i / rb.segs) * Math.PI * 2;
+        const wob = 1 + Math.sin(a * 3 + t * 6 + rb.ph) * 0.12 + spk * 0.28;
+        rb.pos[i * 3] = Math.cos(a) * rb.r * wob;
+        rb.pos[i * 3 + 1] = Math.sin(a) * rb.r * wob;
+        rb.pos[i * 3 + 2] = 0;
+      }
+      rb.geo.attributes.position.needsUpdate = true;
+    }
+
+    // C. Réseau neuronal + réflexion IRM
+    const activeRatio = 0.14 + maturity * 0.86;
+    if (ts - lastSpark > (curState === 3 ? 65 : (curState === 2 ? 75 : lerp(400, 140, energy * (0.4 + maturity * 0.6))))) {
+      lastSpark = ts;
+      spawnSpark(curState === 3);
+    }
+    if (curState === 3 && smoothOnset > 0.55) spawnSpark(true);
+    if (ts - lastTick > 280) {
+      lastTick = ts;
+      const r = dataRings[Math.floor(Math.random() * dataRings.length)];
+      r.lit = Math.max(r.lit, 0.55);
+      if (netEdges.length) netEdges[Math.floor(Math.random() * netEdges.length)].glow = 0.9;
+    }
+
+    for (let i = 0; i < MAX_NET; i++) {
+      const n = netNodes[i];
+      n.x = lerp(n.x, n.tx, 0.045); n.y = lerp(n.y, n.ty, 0.045); n.z = lerp(n.z, n.tz, 0.045);
+      n.vis = lerp(n.vis, n.unlockAge <= activeRatio ? 1 : 0, 0.06);
+      n.energy *= 0.94; n.thinkGlow *= 0.976; n.agitation *= 0.97;
+      const ag = n.agitation * 0.052;
+      const jx = ag > 0.0005 ? Math.sin(t * 36 + n.ph * 3) * ag : 0;
+      const jy = ag > 0.0005 ? Math.cos(t * 41 + n.ph * 2) * ag : 0;
+      const jz = ag > 0.0005 ? Math.sin(t * 32 - n.ph) * ag : 0;
+      const bBoost = sSpeak * bands[n.band] * 0.16;
+      const sc = (0.84 + maturity * 0.12) * (breath * (1 + voiceSwell * 0.92) + bBoost + lst * 0.05) * n.vis;
+      nodePos[i * 3] = n.x * sc + jx;
+      nodePos[i * 3 + 1] = n.y * sc + jy;
+      nodePos[i * 3 + 2] = n.z * sc + jz;
+
+      const tg = n.thinkGlow;
+      cTmp.copy(n.isCore ? cHeart : cCyan).lerp(cWhite, clamp(tg * 0.85 + n.energy * 0.35 + (n.isCore ? 0.25 : 0), 0, 1));
+      nodeCol[i * 3] = cTmp.r; nodeCol[i * 3 + 1] = cTmp.g; nodeCol[i * 3 + 2] = cTmp.b;
+      nodeSz[i] = (n.isCore ? 4.8 : 3.2) * (0.75 + n.imp * 0.45) * (1 + bBoost * 1.4 + tg * 1.6);
+      nodeAlp[i] = clamp((0.46 + n.energy * 0.45 + bBoost) * n.vis * thinkDim + tg * 0.98, 0, 1);
+    }
+    nodeGeo.attributes.position.needsUpdate = true;
+    nodeGeo.attributes.aColor.needsUpdate = true;
+    nodeGeo.attributes.aSize.needsUpdate = true;
+    nodeGeo.attributes.aAlpha.needsUpdate = true;
+
+    let ei = 0;
+    for (let i = 0; i < netEdges.length && ei < MAX_EDGES; i++) {
+      const e = netEdges[i];
+      if (e.unlockAge > activeRatio) continue;
+      const na = netNodes[e.a], nb = netNodes[e.b];
+      if (na.vis < 0.02 || nb.vis < 0.02) continue;
+      e.glow *= 0.94;
+      const tb = Math.max(na.thinkGlow, nb.thinkGlow) * 0.8;
+      const a = clamp((0.18 + e.strength * 0.08 + spk * 0.14 + lst * 0.12) * Math.min(na.vis, nb.vis) * thinkDim + e.glow * 0.65 + tb, 0, 1);
+      cTmp.copy(e.warm || e.real ? cHeart : cCyan).lerp(cWhite, clamp(tb * 0.8 + e.glow * 0.4, 0, 1)).multiplyScalar(a);
+      const o = ei * 6;
+      edgePos[o] = nodePos[e.a * 3]; edgePos[o + 1] = nodePos[e.a * 3 + 1]; edgePos[o + 2] = nodePos[e.a * 3 + 2];
+      edgePos[o + 3] = nodePos[e.b * 3]; edgePos[o + 4] = nodePos[e.b * 3 + 1]; edgePos[o + 5] = nodePos[e.b * 3 + 2];
+      edgeCol[o] = cTmp.r; edgeCol[o + 1] = cTmp.g; edgeCol[o + 2] = cTmp.b;
+      edgeCol[o + 3] = cTmp.r; edgeCol[o + 4] = cTmp.g; edgeCol[o + 5] = cTmp.b;
+      ei++;
+    }
+    edgeGeo.setDrawRange(0, ei * 2);
+    edgeGeo.attributes.position.needsUpdate = true;
+    edgeGeo.attributes.color.needsUpdate = true;
+
+    // Étincelles synaptiques
+    let si = 0;
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const sp = sparks[i];
+      sp.t += sp.speed * (0.7 + energy * 0.5);
+      if (sp.t >= 1) { sparks.splice(i, 1); continue; }
+      const ia = sp.rev ? sp.e.b : sp.e.a, ib = sp.rev ? sp.e.a : sp.e.b;
+      spPos[si * 3] = lerp(nodePos[ia * 3], nodePos[ib * 3], sp.t);
+      spPos[si * 3 + 1] = lerp(nodePos[ia * 3 + 1], nodePos[ib * 3 + 1], sp.t);
+      spPos[si * 3 + 2] = lerp(nodePos[ia * 3 + 2], nodePos[ib * 3 + 2], sp.t);
+      cTmp.copy(sp.warm ? cHeart : cCyan).lerp(cWhite, 0.55);
+      spCol[si * 3] = cTmp.r; spCol[si * 3 + 1] = cTmp.g; spCol[si * 3 + 2] = cTmp.b;
+      spSz[si] = 5.5; spAlp[si] = 0.95;
+      si++;
+    }
+    spGeo.setDrawRange(0, si);
+    spGeo.attributes.position.needsUpdate = true;
+    spGeo.attributes.aColor.needsUpdate = true;
+    spGeo.attributes.aSize.needsUpdate = true;
+    spGeo.attributes.aAlpha.needsUpdate = true;
+
+    // D. Pistes de données inclinées
+    dataRings.forEach((r, ri) => {
+      r.vis = lerp(r.vis, maturity >= r.minAge ? 1 : 0, 0.05);
+      r.g.visible = r.vis > 0.02;
+      if (!r.g.visible) return;
+      r.snap *= 0.88; r.lit *= 0.90;
+      r.g.rotation.z += r.sp * speedMult + r.snap;
+      const lock = sListen * 0.45;
+      r.g.rotation.x = lerp(r.rx, ri % 2 === 0 ? 0.10 : -0.10, lock);
+      r.g.scale.setScalar(breath * (1 + voiceSwell * 0.85 + lst * 0.04));
+      r.mat.color.copy(r.warm ? cHeart : cCyan).lerp(cWhite, r.lit * 0.7);
+      r.mat.opacity = clamp((0.30 + spk * 0.22 + r.lit * 0.5) * r.vis * lerp(1, 0.65, sThink), 0, 0.95);
+    });
+
+    // E. Anneaux HUD Stark externes
+    hudRings.forEach((hr, idx) => {
+      hr.vis = lerp(hr.vis, maturity >= hr.minAge ? 1 : 0, 0.05);
+      hr.g.visible = hr.vis > 0.02;
+      if (!hr.g.visible) return;
+      const thinkSpin = sThink * (idx % 2 === 0 ? 0.0014 : -0.0011);
+      hr.g.rotation.z += hr.sp * speedMult + thinkSpin;
+      hr.g.scale.setScalar(breath * (1 + voiceSwell * 0.45 + lst * 0.025 + sThink * Math.sin(t * 4 + idx * 2) * 0.014));
+      const flicker = sThink * (0.14 + 0.16 * Math.abs(Math.sin(t * 6 + idx * 3.1)));
+      hr.mat.opacity = clamp((hr.baseAlpha + lst * 0.20 + spk * 0.14 + flicker) * hr.vis, 0, 0.95);
+    });
+
+    // F. Couronne vocale 160 barres (plus compacte, respire avec la boule)
+    const crownScale = breath * (1 + voiceSwell * 0.45);
+    baseRingMat.opacity = 0.22 + spk * 0.24 + lst * 0.22 + sThink * 0.24;
+    const tFast = ts * 0.008;
+    for (let i = 0; i < BARS; i++) {
+      let tgt = 0.02 + Math.sin(i * 0.25 + tFast * 0.4) * 0.015;
+      if (sSpeak > 0.02) {
+        if (anaFreq) {
+          // Vrai spectre FFT 0 ms de la voix qui sort des enceintes (symétrique gauche/droite)
+          const half = BARS / 2;
+          const posInHalf = i < half ? i : (BARS - 1 - i);
+          const bin = Math.min(anaFreq.length - 1, 1 + Math.floor(Math.pow(posInHalf / half, 1.35) * 72));
+          const fv = (anaFreq[bin] / 255) * 1.12;
+          tgt = Math.max(tgt, sSpeak * (fv + smoothOnset * 0.18));
+        } else {
+          const bIdx = Math.floor((i % (BARS / 2)) / (BARS / 2) * 9);
+          tgt = Math.max(tgt, sSpeak * (bands[bIdx] * 1.15 + smoothOnset * 0.22));
+        }
+      }
+      if (sListen > 0.02) {
+        tgt = Math.max(tgt, lst * (0.32 + 0.85 * Math.abs(Math.sin(i * 0.35 + tFast * 1.9))));
+      }
+      if (sThink > 0.02) {
+        const norm = i / BARS;
+        const h1 = (tFast * 0.065) % 1;
+        const h2 = (1 - (tFast * 0.048) % 1) % 1;
+        const d1 = Math.min(Math.abs(norm - h1), 1 - Math.abs(norm - h1));
+        const d2 = Math.min(Math.abs(norm - h2), 1 - Math.abs(norm - h2));
+        const scan = Math.exp(-(d1 * d1) / 0.0055) * 0.95 + Math.exp(-(d2 * d2) / 0.0045) * 0.78;
+        const jit = Math.random() < 0.022 ? (0.38 + Math.random() * 0.62) : 0;
+        tgt = Math.max(tgt, sThink * (0.08 + scan + jit));
+      }
+      barVals[i] = lerp(barVals[i], tgt, tgt > barVals[i] ? (sThink > 0.3 ? 0.38 : 0.46) : 0.14);
+      if (barVals[i] > barPeaks[i]) barPeaks[i] = barVals[i];
+      else barPeaks[i] = Math.max(0, barPeaks[i] - (sThink > 0.3 ? 0.009 : 0.008));
+
+      const a = (i / BARS) * Math.PI * 2 - Math.PI * 0.5;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      const v = barVals[i], pk = barPeaks[i];
+      const r0 = CROWN_R * crownScale, r1 = r0 + v * MAX_BAR_H;
+      const o = i * 6;
+      barPos[o] = ca * r0; barPos[o + 1] = sa * r0; barPos[o + 2] = 0;
+      barPos[o + 3] = ca * r1; barPos[o + 4] = sa * r1; barPos[o + 5] = 0;
+
+      const warmBar = (sSpeak > 0.3 && v > 0.25) || (sThink > 0.3 && v > 0.42);
+      cTmp.copy(warmBar ? cHeart : cCyan).multiplyScalar(clamp(0.28 + v * 0.85, 0, 1.2));
+      barCol[o] = cTmp.r; barCol[o + 1] = cTmp.g; barCol[o + 2] = cTmp.b;
+      barCol[o + 3] = cTmp.r; barCol[o + 4] = cTmp.g; barCol[o + 5] = cTmp.b;
+
+      const rp = r0 + pk * MAX_BAR_H + 0.025;
+      pkPos[i * 3] = ca * rp; pkPos[i * 3 + 1] = sa * rp; pkPos[i * 3 + 2] = 0;
+      cTmp.copy((sSpeak > 0.3 && pk > 0.32) || (sThink > 0.3 && pk > 0.45) ? cHeart : cCyan).lerp(cWhite, 0.75);
+      pkCol[i * 3] = cTmp.r; pkCol[i * 3 + 1] = cTmp.g; pkCol[i * 3 + 2] = cTmp.b;
+      pkSz[i] = pk > 0.04 ? 2.6 : 0.0;
+      pkAlp[i] = pk > 0.04 ? clamp(pk * 0.98, 0.22, 1.0) : 0.0;
+    }
+    barGeo.attributes.position.needsUpdate = true;
+    barGeo.attributes.color.needsUpdate = true;
+    pkGeo.attributes.position.needsUpdate = true;
+    pkGeo.attributes.aColor.needsUpdate = true;
+    pkGeo.attributes.aSize.needsUpdate = true;
+    pkGeo.attributes.aAlpha.needsUpdate = true;
+
+    // G. 720 particules orbitales uniformes (pas de dérive polaire)
+    const drift = lerp(1, 0.16, sListen) * (0.4 + energy * 0.7);
+    for (let i = 0; i < DUST_N; i++) {
+      const p = dust[i];
+      if (p.minAge > activeRatio + 0.15) { dAlp[i] = 0; continue; }
+      p.th += p.st * drift;
+      const ph = p.basePh + Math.sin(t * 0.45 + p.phase) * 0.04;
+      const rr = p.r * breath * (1 + spk * (p.inner ? 0.14 : 0.06) * Math.sin(p.th * 3 + t * 12 + p.phase));
+      const sp = Math.sin(ph);
+      dPos[i * 3] = rr * sp * Math.cos(p.th);
+      dPos[i * 3 + 1] = rr * Math.cos(ph);
+      dPos[i * 3 + 2] = rr * sp * Math.sin(p.th);
+      cTmp.copy(p.inner ? cHeart : cCyan);
+      dCol[i * 3] = cTmp.r; dCol[i * 3 + 1] = cTmp.g; dCol[i * 3 + 2] = cTmp.b;
+      dSz[i] = p.sz;
+      dAlp[i] = clamp((0.28 + spk * 0.24 + lst * 0.20) * lerp(1, 0.55, sThink), 0, 0.75);
+    }
+    dGeo.attributes.position.needsUpdate = true;
+    dGeo.attributes.aColor.needsUpdate = true;
+    dGeo.attributes.aSize.needsUpdate = true;
+    dGeo.attributes.aAlpha.needsUpdate = true;
+
+    composer.render();
+  }
+  requestAnimationFrame(animate);
+}
+</script><!--FACE_END-->
+<script src="/js/nim_studio.js" defer></script>
+<script>
+(function(){
+  const pushBtn = document.getElementById('pushBtn');
+  const testBtn = document.getElementById('pushTestBtn');
+  const stEl = document.getElementById('st');
+  if (!pushBtn) return;
+
+  function b64ToU8(b64) {
+    const pad = '='.repeat((4 - b64.length % 4) % 4);
+    const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+    const out = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+
+  async function refreshPushUI() {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+      pushBtn.textContent = isIOS ? 'Ajouter à l’écran d’accueil' : 'Push non supporté';
+      pushBtn.disabled = !isIOS;
+      return;
+    }
+    try {
+      const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+      const sub = await reg.pushManager.getSubscription();
+      if (sub) {
+        pushBtn.textContent = 'Notifs actives ✓';
+        pushBtn.className = 'ok';
+        if (testBtn) testBtn.style.display = 'inline-block';
+      } else {
+        pushBtn.textContent = 'Activer notifs';
+        pushBtn.className = 'sec';
+        if (testBtn) testBtn.style.display = 'none';
+      }
+    } catch {}
+  }
+
+  pushBtn.addEventListener('click', async () => {
+    if (!('PushManager' in window)) {
+      alert('Sur iPhone : appuie sur Partager (icône carré + flèche) puis "Sur l’écran d’accueil", ouvre l’icône J.A.R.V.I.S. et clique sur "Activer notifs".');
+      return;
+    }
+    const tok = (localStorage.getItem('jarvis_api_token') || '').trim();
+    if (!tok) { alert('Connecte-toi d’abord avec ton token API.'); return; }
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const existing = await reg.pushManager.getSubscription();
+      if (existing) {
+        await fetch('/api/push/unsubscribe', {
+          method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Jarvis-Token': tok },
+          body: JSON.stringify({ endpoint: existing.endpoint })
+        });
+        await existing.unsubscribe();
+        await refreshPushUI();
+        return;
+      }
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') { alert('Permission de notification refusée.'); return; }
+      const kr = await fetch('/api/push/public-key', { headers: { 'X-Jarvis-Token': tok } });
+      if (!kr.ok) throw new Error('Clé VAPID inaccessible (' + kr.status + ')');
+      const { public_key } = await kr.json();
+      const sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: b64ToU8(public_key)
+      });
+      const uid = (document.getElementById('u') && document.getElementById('u').value) || 'admin';
+      const sr = await fetch('/api/push/subscribe', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Jarvis-Token': tok },
+        body: JSON.stringify({ subscription: sub.toJSON(), user_id: uid })
+      });
+      if (!sr.ok) throw new Error('Échec enregistrement (' + sr.status + ')');
+      await refreshPushUI();
+      if (stEl) stEl.textContent = 'Notifications push activées sur cet appareil.';
+    } catch (e) {
+      alert('Erreur notifications : ' + e.message);
+    }
+  });
+
+  if (testBtn) {
+    testBtn.addEventListener('click', async () => {
+      const tok = (localStorage.getItem('jarvis_api_token') || '').trim();
+      const r = await fetch('/api/push/test', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Jarvis-Token': tok },
+        body: JSON.stringify({ title: 'J.A.R.V.I.S.', body: 'Test réussi. Vous recevrez désormais mes alertes même écran verrouillé.' })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (stEl) stEl.textContent = d.sent ? 'Notification de test envoyée (' + d.sent + ').' : 'Aucun appareil abonné.';
+    });
+  }
+
+  refreshPushUI();
+})();
+</script>
+</body></html>

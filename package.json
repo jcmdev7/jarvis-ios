@@ -1,0 +1,21 @@
+{
+  "name": "jarvis-ios",
+  "version": "1.0.0",
+  "description": "J.A.R.V.I.S. iOS App - Capacitor wrapper for voice assistant",
+  "main": "index.js",
+  "scripts": {
+    "build": "echo 'Web assets already in place'",
+    "cap:sync": "npx cap sync ios",
+    "cap:open": "npx cap open ios",
+    "cap:build": "npx cap build ios",
+    "ios:archive": "xcodebuild -workspace App/App.xcworkspace -scheme App -configuration Release -archivePath build/App.xcarchive archive",
+    "ios:ipa": "xcodebuild -exportArchive -archivePath build/App.xcarchive -exportPath build/ipa -exportOptionsPlist exportOptions.plist"
+  },
+  "dependencies": {
+    "@capacitor/core": "^6.1.2",
+    "@capacitor/ios": "^6.1.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.2"
+  }
+}

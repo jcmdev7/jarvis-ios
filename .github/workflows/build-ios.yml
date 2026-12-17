@@ -1,0 +1,109 @@
+name: Build & Sign Jarvis iOS for AltStore
+
+on:
+  schedule:
+    # Tous les jours à 3h du matin (renouvellement signature 7j gratuit Apple ID)
+    - cron: '0 3 * * *'
+  workflow_dispatch:  # Déclenchement manuel
+
+jobs:
+  build-and-sign:
+    name: Build IPA & Sign for AltStore
+    runs-on: macos-latest
+    timeout-minutes: 30
+    
+    env:
+      # À configurer dans GitHub Secrets (Settings > Secrets > Actions)
+      # APPLE_ID: ton email Apple ID
+      # APPLE_PASSWORD: mot de passe app-specific (pas ton mot de passe principal !)
+      # TEAM_ID: ton Team ID Apple Developer (10 caractères)
+      # ALTSTORE_SERVER: URL de ton AltServer (ex: https://altstore.example.com) optionnel
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          path: jarvis-ios
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: jarvis-ios/package-lock.json
+      
+      - name: Install dependencies
+        working-directory: jarvis-ios
+        run: npm ci
+      
+      - name: Sync Capacitor iOS
+        working-directory: jarvis-ios
+        run: npx cap sync ios
+      
+      - name: Install CocoaPods
+        run: |
+          sudo gem install cocoapods -v 1.15.2
+          cd jarvis-ios/ios/App && pod install
+      
+      - name: Build Xcode Archive
+        working-directory: jarvis-ios/ios
+        run: |
+          xcodebuild -workspace App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -archivePath build/App.xcarchive \
+            -quiet \
+            clean archive \
+            CODE_SIGN_STYLE=Automatic \
+            DEVELOPMENT_TEAM="${{ env.TEAM_ID }}"
+      
+      - name: Export IPA
+        working-directory: jarvis-ios/ios
+        run: |
+          xcodebuild -exportArchive \
+            -archivePath build/App.xcarchive \
+            -exportPath build/ipa \
+            -exportOptionsPlist exportOptions.plist \
+            -quiet
+      
+      - name: Find IPA
+        id: find_ipa
+        working-directory: jarvis-ios/ios
+        run: |
+          IPA_PATH=$(find build/ipa -name "*.ipa" | head -1)
+          echo "ipa_path=$IPA_PATH" >> $GITHUB_OUTPUT
+          echo "IPA found at: $IPA_PATH"
+      
+      - name: Install AltStore CLI (for re-signing)
+        run: |
+          # AltStore CLI pour re-signer avec ton Apple ID gratuit (7j)
+          # Alternative: fastlane match + sigh pour certificats payants
+          brew install altstore-cli || true
+      
+      - name: Re-sign IPA for AltStore (Apple ID gratuit - 7 jours)
+        if: env.APPLE_ID != '' && env.APPLE_PASSWORD != ''
+        working-directory: jarvis-ios/ios
+        run: |
+          # Re-signe l'IPA avec ton Apple ID pour AltStore
+          # Cela permet l'installation sans compte développeur payant
+          altstore sign \
+            --apple-id "${{ env.APPLE_ID }}" \
+            --password "${{ env.APPLE_PASSWORD }}" \
+            --output build/ipa/Jarvis-AltStore.ipa \
+            ${{ steps.find_ipa.outputs.ipa_path }}
+      
+      - name: Upload IPA as Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-ios-ipa
+          path: jarvis-ios/ios/build/ipa/*.ipa
+          retention-days: 30
+      
+      - name: Deploy to AltServer (optionnel)
+        if: env.ALTSTORE_SERVER != ''
+        run: |
+          # Si tu as un AltServer auto-hébergé, déploie l'IPA dessus
+          curl -X POST "${{ env.ALTSTORE_SERVER }}/api/v1/apps" \
+            -H "Authorization: Bearer ${{ secrets.ALTSTORE_TOKEN }}" \
+            -F "ipa=@jarvis-ios/ios/build/ipa/Jarvis-AltStore.ipa" \
+            -F "bundle_id=com.jarvisjc.app"
